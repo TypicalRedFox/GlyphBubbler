@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#080c16" />
+  <title>GlyphBubble — Nothing Glyph Matrix to OPPO Bubble MP4</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- ColorOS 17 Light Field Ambient Backdrop -->
+  <div class="ambient-field" aria-hidden="true">
+    <div class="ambient-orb orb-1"></div>
+    <div class="ambient-orb orb-2"></div>
+    <div class="ambient-orb orb-3"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-matrix" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <i></i><i class="lit"></i><i></i>
+          <i></i><i></i><i></i>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">GLYPHBUBBLE</span>
+          <span class="brand-sub">NP(3) &middot; NP(4a) PRO &rarr; OPPO BUBBLE</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="btnTopUpload" class="btn btn-primary btn-top-upload" type="button">
+          Upload JSON
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- Left: OPPO Bubble Circular Hardware Preview & MP4 Player -->
+      <section class="stage-card">
+        <div class="stage-header">
+          <div class="status-pill" id="statusPill" data-state="idle">
+            <span class="status-dot"></span>
+            <span id="statusText">Upload a Glyph JSON to generate MP4</span>
+          </div>
+
+          <div class="view-toggle" role="tablist" aria-label="Preview mode">
+            <button class="seg-btn active" id="modeMp4" type="button" data-mode="mp4">MP4 Video</button>
+            <button class="seg-btn" id="modeFrame" type="button" data-mode="frame">Frame Inspect</button>
+          </div>
+        </div>
+
+        <div class="bubble-stage">
+          <div class="bubble-hardware is-idle" id="bubbleHardware" title="Tap to upload a Glyph JSON">
+            <span class="bubble-side-btn" aria-hidden="true"></span>
+            <div class="bubble-bezel">
+              <div class="bubble-screen">
+                <!-- Live MP4 Video Player (actual generated MP4 blob) -->
+                <video
+                  id="mp4Preview"
+                  class="bubble-media"
+                  autoplay
+                  loop
+                  muted
+                  playsinline
+                  webkit-playsinline
+                  hidden
+                ></video>
+
+                <!-- Interactive Canvas (idle faint matrix + frame-by-frame inspector) -->
+                <canvas id="glyphCanvas" class="bubble-media" width="466" height="466"></canvas>
+
+                <!-- Encoding Progress Overlay -->
+                <div class="encode-overlay" id="encodeOverlay" hidden>
+                  <div class="encode-ring"></div>
+                  <span id="encodeOverlayText">Building MP4…</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="stage-meta-row" id="outputSpecRow">
+            <span class="spec-chip" id="specResolution">466 &times; 466 OLED</span>
+            <span class="spec-chip" id="specMatrix">489 LEDs &middot; NP(3)</span>
+            <span class="spec-chip" id="specDuration">&mdash;</span>
+            <span class="spec-chip" id="specFileSize">&mdash;</span>
+          </div>
+        </div>
+
+        <!-- Primary Download & Playback Controls -->
+        <div class="stage-footer">
+          <div class="playback-bar">
+            <button id="btnPlayPause" class="icon-btn" type="button" disabled title="Play / Pause">
+              <svg id="iconPause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+              </svg>
+              <svg id="iconPlay" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" hidden>
+                <polygon points="6,4 20,12 6,20"></polygon>
+              </svg>
+            </button>
+            <div class="progress-track">
+              <div class="progress-fill" id="encodeProgressFill"></div>
+            </div>
+            <span class="frame-counter" id="frameCounter">0 / 0</span>
+          </div>
+
+          <div class="download-actions">
+            <button id="btnDownloadMp4" class="btn btn-primary" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="downloadMp4Label">Download MP4</span>
+            </button>
+            <button id="btnDownloadPng" class="btn btn-secondary" type="button" disabled title="Export current frame as PNG">
+              PNG Frame
+            </button>
+          </div>
+        </div>
+
+        <!-- Frame-by-frame Filmstrip -->
+        <div class="filmstrip-section" id="filmstripSection" hidden>
+          <div class="filmstrip-header">
+            <span class="section-label">FRAMES</span>
+            <span class="filmstrip-hint" id="filmstripMeta">Tap any frame to inspect</span>
+          </div>
+          <div class="filmstrip" id="filmstrip" role="list"></div>
+        </div>
+      </section>
+
+      <!-- Right: JSON Input & OPPO Bubble OLED Render Settings -->
+      <aside class="controls-panel">
+        <!-- Upload Dropzone -->
+        <section class="panel-card">
+          <div class="panel-heading">
+            <span class="section-label">01 / GLYPH JSON INPUT</span>
+            <button id="btnTogglePaste" class="text-link" type="button">Paste JSON</button>
+          </div>
+
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Upload Glyph Matrix JSON file">
+            <!-- Omit strict accept MIME filter so Android/ColorOS & iOS file pickers never grey out .json files -->
+            <input id="fileInput" type="file" hidden />
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
+              </svg>
+            </div>
+            <p class="dropzone-title">Drop or choose a Glyph <code>.json</code></p>
+            <p class="dropzone-sub">Auto-detects Phone (3) 489 &amp; Phone (4a) Pro 137 LEDs</p>
+          </div>
+
+          <div class="paste-box" id="pasteBox" hidden>
+            <textarea
+              id="jsonTextarea"
+              rows="5"
+              spellcheck="false"
+              placeholder='Paste Glyph JSON here, e.g. {"v":1,"frames":[{"p":[...],"d":80}]}'
+            ></textarea>
+            <div class="paste-actions">
+              <button id="btnParsePaste" class="btn btn-outline btn-sm" type="button">Build MP4 from JSON</button>
+              <button id="btnCancelPaste" class="btn btn-ghost btn-sm" type="button">Cancel</button>
+            </div>
+          </div>
+
+          <div class="error-banner" id="errorBanner" hidden></div>
+
+          <div class="meta-card" id="metaCard" hidden>
+            <div class="meta-row">
+              <span class="meta-title" id="metaTitle"></span>
+              <span class="meta-badge" id="metaFormat"></span>
+            </div>
+            <p class="meta-desc" id="metaDesc"></p>
+            <div class="meta-footer">
+              <span id="metaAuthor"></span>
+              <span id="metaFramesInfo"></span>
+            </div>
+          </div>
+        </section>
+
+        <!-- OLED Matrix Styling Controls -->
+        <section class="panel-card">
+          <div class="panel-heading">
+            <span class="section-label">02 / OLED MATRIX LOOK</span>
+            <button id="btnResetLook" class="text-link" type="button">Reset</button>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label>Matrix Layout</label>
+              <span class="control-value" id="valMatrixMode">Auto &middot; 489 LEDs</span>
+            </div>
+            <div class="segmented" id="segMatrix">
+              <button type="button" class="seg-btn active" data-value="auto">Auto</button>
+              <button type="button" class="seg-btn" data-value="np3">NP(3) 489</button>
+              <button type="button" class="seg-btn" data-value="np4a">4a Pro 137</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-toggle-row">
+              <label for="toggleUnlit">Background Matrix (Unlit LEDs)</label>
+              <label class="switch" aria-label="Toggle background LED matrix">
+                <input id="toggleUnlit" type="checkbox" checked />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div class="sub-slider" id="unlitSliderWrap">
+              <div class="control-label-row">
+                <label for="sliderUnlit" class="sub-label">Matrix Brightness</label>
+                <span class="control-value" id="valUnlit">11%</span>
+              </div>
+              <input id="sliderUnlit" type="range" min="1" max="40" step="1" value="11" />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label for="sliderGlow">White LED Glow</label>
+              <span class="control-value" id="valGlow">42%</span>
+            </div>
+            <input id="sliderGlow" type="range" min="0" max="100" step="2" value="42" />
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label>LED Pixel Shape</label>
+            </div>
+            <div class="segmented" id="segShape">
+              <button type="button" class="seg-btn active" data-value="rounded">Rounded</button>
+              <button type="button" class="seg-btn" data-value="circle">Circle</button>
+              <button type="button" class="seg-btn" data-value="square">Sharp</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- MP4 Export Settings -->
+        <section class="panel-card">
+          <div class="panel-heading">
+            <span class="section-label">03 / MP4 EXPORT</span>
+            <span class="mono-tag">H.264 &middot; CFR</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <label>Resolution</label>
+            </div>
+            <div class="segmented" id="segSize">
+              <button type="button" class="seg-btn active" data-value="466">466px Bubble</button>
+              <button type="button" class="seg-btn" data-value="720">720px</button>
+              <button type="button" class="seg-btn" data-value="1080">1080px</button>
+            </div>
+          </div>
+
+          <div class="control-row-split">
+            <div class="control-group">
+              <div class="control-label-row">
+                <label>Loop Count</label>
+              </div>
+              <div class="segmented" id="segLoops">
+                <button type="button" class="seg-btn" data-value="1">1&times;</button>
+                <button type="button" class="seg-btn active" data-value="3">3&times;</button>
+                <button type="button" class="seg-btn" data-value="5">5&times;</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <label>Speed</label>
+              </div>
+              <div class="segmented" id="segSpeed">
+                <button type="button" class="seg-btn" data-value="0.5">0.5&times;</button>
+                <button type="button" class="seg-btn active" data-value="1">1&times;</button>
+                <button type="button" class="seg-btn" data-value="1.5">1.5&times;</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script defer src="js/glyph-matrix.js"></script>
+  <script defer src="js/mp4-muxer.js"></script>
+  <script defer src="js/video-encoder.js"></script>
+  <script defer src="js/liquid-glass.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
