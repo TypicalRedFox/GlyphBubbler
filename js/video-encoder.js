@@ -159,7 +159,10 @@
       candidateSizes.push(Math.ceil(size / 16) * 16);
     }
 
-    if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
+    const forceJsEncoder =
+      typeof location !== 'undefined' && /[?&]encoder=js\b/i.test(location.search || '');
+
+    if (!forceJsEncoder && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
       for (let sIdx = 0; sIdx < candidateSizes.length; sIdx++) {
         const trySize = candidateSizes[sIdx];
         const tryRenderOpts = Object.assign({}, baseRenderOpts, { size: trySize });
@@ -187,6 +190,21 @@
           }
         }
       }
+    }
+
+    // Universal pure-JS H.264 Constrained Baseline fallback (works on Firefox Android, Desktop Firefox, etc.)
+    if (typeof NS.encodeWithJsH264 === 'function') {
+      return await NS.encodeWithJsH264({
+        timeline: built.timeline,
+        size: size,
+        fps: fps,
+        totalDurationMs: built.totalDurationMs,
+        timescale: MEDIA_TIMESCALE,
+        renderOptions: baseRenderOpts,
+        renderFrameFn: renderFrameFn,
+        onProgress: onProgress,
+        signal: signal
+      });
     }
 
     return await encodeWithMediaRecorder({

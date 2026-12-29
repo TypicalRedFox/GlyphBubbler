@@ -12,6 +12,9 @@
     previewMode: 'mp4', // 'mp4' | 'frame'
     mp4Result: null,
     mp4ObjectUrl: null,
+    mp4PlayFailed: false,
+    canvasPlaying: false,
+    canvasTimer: null,
     encodeAbort: null,
     debounceTimer: null,
     settings: {
@@ -135,7 +138,7 @@
     el.statusText.textContent = message;
   }
 
-  function showError(message) {
+  function showError(message, statusLabel) {
     if (!message) {
       el.errorBanner.hidden = true;
       el.errorBanner.textContent = '';
@@ -143,7 +146,7 @@
     }
     el.errorBanner.hidden = false;
     el.errorBanner.textContent = message;
-    setStatus('error', 'Could not process JSON');
+    setStatus('error', statusLabel || 'Could not process JSON');
   }
 
   function formatBytes(bytes) {
@@ -186,25 +189,69 @@
     el.frameCounter.textContent = (state.activeFrameIndex + 1) + ' / ' + state.animation.frames.length;
   }
 
+  function stopCanvasPlayback() {
+    state.canvasPlaying = false;
+    if (state.canvasTimer) {
+      clearTimeout(state.canvasTimer);
+      state.canvasTimer = null;
+    }
+  }
+
+  function stepCanvasPlayback() {
+    if (!state.canvasPlaying || !state.animation || state.animation.frames.length < 2) {
+      stopCanvasPlayback();
+      return;
+    }
+    drawActiveFrame();
+    updateFilmstripSelection();
+    const frame = state.animation.frames[state.activeFrameIndex] || state.animation.frames[0];
+    const delayMs = Math.max(16, Math.round(frame.durationMs / (state.settings.speed || 1)));
+    state.canvasTimer = setTimeout(function () {
+      if (!state.canvasPlaying || !state.animation) return;
+      state.activeFrameIndex = (state.activeFrameIndex + 1) % state.animation.frames.length;
+      stepCanvasPlayback();
+    }, delayMs);
+  }
+
+  function startCanvasPlayback() {
+    stopCanvasPlayback();
+    if (!state.animation || state.animation.frames.length < 2) {
+      drawActiveFrame();
+      updatePlayPauseIcon();
+      return;
+    }
+    state.canvasPlaying = true;
+    stepCanvasPlayback();
+    updatePlayPauseIcon();
+  }
+
   function updatePreviewVisibility() {
-    const showVideo = state.previewMode === 'mp4' && Boolean(state.mp4ObjectUrl);
-    el.mp4Preview.hidden = !showVideo;
-    el.glyphCanvas.hidden = showVideo;
+    const canShowVideo = state.previewMode === 'mp4' && Boolean(state.mp4ObjectUrl) && !state.mp4PlayFailed;
+    el.mp4Preview.hidden = !canShowVideo;
+    el.glyphCanvas.hidden = canShowVideo;
 
     el.modeMp4.classList.toggle('active', state.previewMode === 'mp4');
     el.modeFrame.classList.toggle('active', state.previewMode === 'frame');
 
-    if (showVideo) {
+    if (canShowVideo) {
+      stopCanvasPlayback();
       el.mp4Preview.play().catch(function () {});
     } else {
       el.mp4Preview.pause();
-      drawActiveFrame();
+      if (state.previewMode === 'mp4' && state.animation && state.animation.frames.length > 1) {
+        startCanvasPlayback();
+      } else {
+        stopCanvasPlayback();
+        drawActiveFrame();
+      }
     }
     updatePlayPauseIcon();
   }
 
   function updatePlayPauseIcon() {
-    const playing = state.previewMode === 'mp4' && !el.mp4Preview.paused && Boolean(state.mp4ObjectUrl);
+    const videoPlaying =
+      state.previewMode === 'mp4' && !state.mp4PlayFailed && !el.mp4Preview.paused && Boolean(state.mp4ObjectUrl);
+    const playing = videoPlaying || state.canvasPlaying;
     el.iconPause.hidden = !playing;
     el.iconPlay.hidden = playing;
   }
@@ -312,6 +359,7 @@
 
       state.mp4Result = result;
       state.mp4ObjectUrl = URL.createObjectURL(result.blob);
+      state.mp4PlayFailed = false;
 
       el.mp4Preview.src = state.mp4ObjectUrl;
       el.mp4Preview.load();
@@ -333,9 +381,10 @@
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       console.error('MP4 encode error:', err);
-      showError(err && err.message ? err.message : 'Failed to encode MP4.');
+      showError(err && err.message ? err.message : 'Failed to encode MP4.', 'MP4 export issue');
       el.btnDownloadPng.disabled = false;
-      state.previewMode = 'frame';
+      el.btnPlayPause.disabled = false;
+      state.previewMode = 'mp4';
       updatePreviewVisibility();
     } finally {
       if (state.encodeAbort === controller) {
@@ -376,7 +425,9 @@
 
       updateMetadataCard();
       renderFilmstrip();
-      drawActiveFrame();
+      el.btnPlayPause.disabled = false;
+      el.btnDownloadPng.disabled = false;
+      startCanvasPlayback();
       autoBuildMp4();
     } catch (err) {
       showError(err && err.message ? err.message : 'Invalid Glyph JSON file.');
@@ -392,7 +443,8 @@
     const baseName = file.name.replace(/\.json$/i, '');
     const reader = new FileReader();
     reader.onload = function () {
-      loadGlyphData(String(reader.result || ''), baseName);
+      const text = String(reader.result || '').replace(/^\uFEFF/, '');
+      loadGlyphData(text, baseName);
     };
     reader.onerror = function () {
       showError('Failed to read the selected file.');
@@ -565,24 +617,40 @@
     updatePreviewVisibility();
   });
 
-  // Play / Pause video
+  // Play / Pause video (or animated canvas playback fallback)
   el.btnPlayPause.addEventListener('click', function () {
-    if (!state.mp4ObjectUrl) return;
-    if (state.previewMode !== 'mp4') {
-      state.previewMode = 'mp4';
-      updatePreviewVisibility();
+    if (!state.animation) return;
+    if (state.mp4ObjectUrl && !state.mp4PlayFailed) {
+      if (state.previewMode !== 'mp4') {
+        state.previewMode = 'mp4';
+        updatePreviewVisibility();
+        return;
+      }
+      if (el.mp4Preview.paused) {
+        el.mp4Preview.play().catch(function () {});
+      } else {
+        el.mp4Preview.pause();
+      }
+      updatePlayPauseIcon();
       return;
     }
-    if (el.mp4Preview.paused) {
-      el.mp4Preview.play().catch(function () {});
+
+    if (state.canvasPlaying) {
+      stopCanvasPlayback();
     } else {
-      el.mp4Preview.pause();
+      state.previewMode = 'mp4';
+      startCanvasPlayback();
     }
     updatePlayPauseIcon();
   });
 
   el.mp4Preview.addEventListener('play', updatePlayPauseIcon);
   el.mp4Preview.addEventListener('pause', updatePlayPauseIcon);
+  el.mp4Preview.addEventListener('error', function () {
+    if (!state.mp4ObjectUrl) return;
+    state.mp4PlayFailed = true;
+    updatePreviewVisibility();
+  });
 
   // Download buttons
   el.btnDownloadMp4.addEventListener('click', downloadMp4);
