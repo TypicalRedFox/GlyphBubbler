@@ -85,38 +85,43 @@
     const mode = quality || 'crisp';
     const isLarge = width > 720 || height > 720;
     const isMed = width > 520 || height > 520;
+    const safeFps = Math.max(1, fps || 20);
 
     let bitrate;
     if (mode === 'compact') {
       bitrate = isLarge ? 3500000 : 1800000;
     } else {
-      // Crisp mode: generous bitrate so sharp pixel-art LED edges stay razor clean
-      bitrate = isLarge ? 18000000 : isMed ? 12000000 : 8000000;
+      // Crisp mode: generous Level-4.0-compliant bitrate scaled cleanly for low FPS
+      // (~150 KB/frame at 466px, ~250 KB/frame at 720px, ~430 KB/frame at 1080px)
+      // so WebCodecs never rejects low-FPS exports while keeping LED edges razor sharp.
+      const maxCap = isLarge ? 35000000 : isMed ? 22000000 : 14000000;
+      const perFrameBudget = isLarge ? 3500000 : isMed ? 2000000 : 1200000;
+      bitrate = Math.min(maxCap, Math.max(4000000, Math.round(safeFps * perFrameBudget)));
     }
 
-    // Crisp prefers High Profile (CABAC + 8x8 DCT = cleaner sharp squares on black OLED),
-    // while Compact prefers Constrained Baseline for smallest, fastest output.
+    // Crisp prefers software OpenH264 with explicit per-frame QP=4 FIRST because
+    // hardware CBR/VBR encoders start Frame 0 at muddy QP 26-28 regardless of target bitrate!
     const codecs =
       mode === 'compact'
         ? isLarge
           ? ['avc1.42E028', 'avc1.4D4028', 'avc1.640028', 'avc1.420028']
           : ['avc1.42E01F', 'avc1.42E028', 'avc1.4D401F', 'avc1.64001F', 'avc1.42001E']
-        : isLarge
-          ? ['avc1.640028', 'avc1.4D4028', 'avc1.42E028', 'avc1.420028']
-          : ['avc1.64001F', 'avc1.640028', 'avc1.4D401F', 'avc1.42E01F', 'avc1.42E028'];
+        : ['avc1.640028', 'avc1.4D4028', 'avc1.42E028', 'avc1.64001F', 'avc1.42E01F'];
 
-    // Prefer software first for non-16-aligned dimensions (like 466px) so mobile hardware
-    // encoders that reject odd macroblock alignment don't stall before falling back.
     const isAligned16 = width % 16 === 0 && height % 16 === 0;
-    const accelerations = isAligned16
-      ? ['no-preference', 'prefer-software', 'prefer-hardware']
-      : ['prefer-software', 'no-preference', 'prefer-hardware'];
+    const accelerations =
+      mode === 'crisp'
+        ? ['prefer-software', 'no-preference', 'prefer-hardware']
+        : isAligned16
+          ? ['no-preference', 'prefer-software', 'prefer-hardware']
+          : ['prefer-software', 'no-preference', 'prefer-hardware'];
 
     const profiles =
       mode === 'compact'
         ? [{ latencyMode: 'realtime', bitrateMode: 'variable' }]
         : [
-            { latencyMode: 'quality', bitrateMode: 'quantizer', quantizer: 12 },
+            { latencyMode: 'quality', bitrateMode: 'quantizer', quantizer: 4 },
+            { latencyMode: 'realtime', bitrateMode: 'quantizer', quantizer: 4 },
             { latencyMode: 'quality', bitrateMode: 'variable' },
             { latencyMode: 'realtime', bitrateMode: 'variable' }
           ];
@@ -126,8 +131,8 @@
 
     for (let p = 0; p < profiles.length; p++) {
       const prof = profiles[p];
-      for (let c = 0; c < codecs.length; c++) {
-        for (let a = 0; a < accelerations.length; a++) {
+      for (let a = 0; a < accelerations.length; a++) {
+        for (let c = 0; c < codecs.length; c++) {
           const config = {
             codec: codecs[c],
             width: width,
@@ -221,6 +226,7 @@
               timeline: built.timeline,
               size: trySize,
               fps: fps,
+              quality: quality,
               totalDurationMs: built.totalDurationMs,
               config: configs[i],
               renderOptions: tryRenderOpts,
@@ -296,6 +302,7 @@
     const timeline = params.timeline;
     const size = params.size;
     const fps = params.fps;
+    const quality = params.quality || 'crisp';
     const totalDurationMs = params.totalDurationMs;
     const config = params.config;
     const renderOptions = params.renderOptions;
@@ -340,8 +347,11 @@
     delete cleanConfig._quantizer;
     encoder.configure(cleanConfig);
 
-    // Keep keyframes spaced cleanly (every ~2s, at least 10 frames) so low-fps stills stay tiny
+    // Compact: long GOP (~2s) for tiny files.
+    // Crisp: force a fresh keyframe on every unique visual frame change to eliminate
+    // P-frame ghosting/smearing when sharp LED squares blink on and off!
     const keyframeInterval = Math.max(10, Math.min(fps * 2, 60));
+    const intraOnChange = quality === 'crisp';
 
     try {
       for (let i = 0; i < timeline.length; i++) {
@@ -363,10 +373,12 @@
           duration: frameDurationUs
         });
 
-        const isKey = i === 0 || i % keyframeInterval === 0;
-        const encodeOpts = quantizer != null
-          ? { keyFrame: isKey, avc: { quantizer: quantizer } }
-          : { keyFrame: isKey };
+        const isVisualChange = i === 0 || timeline[i] !== timeline[i - 1];
+        const isKey = intraOnChange ? isVisualChange : i === 0 || i % keyframeInterval === 0;
+        const encodeOpts =
+          quantizer != null
+            ? { keyFrame: isKey, avc: { quantizer: quantizer } }
+            : { keyFrame: isKey };
         encoder.encode(frame, encodeOpts);
         frame.close();
 
@@ -419,6 +431,7 @@
     const timeline = params.timeline;
     const size = params.size;
     const fps = params.fps;
+    const quality = params.quality || 'crisp';
     const totalDurationMs = params.totalDurationMs;
     const renderOptions = params.renderOptions;
     const onProgress = params.onProgress;
