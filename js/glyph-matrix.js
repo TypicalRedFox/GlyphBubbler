@@ -159,7 +159,7 @@
     unlitOpacity: 0,      // Off by default (toggleable faint background matrix)
     glowStrength: 0,      // Sharp LEDs by default (toggleable LED glow)
     ledShape: 'square',   // Sharp squares by default ('square' | 'rounded' | 'circle')
-    paddingRatio: 0.004,  // ~2px edge-to-edge safety margin at 466px (zero clipped corners)
+    paddingRatio: 0.0215, // ~10px circular safety padding at 466px (scales proportionally for 720/1080px)
     gamma: 0.85,          // Natural luminance lift so mid-brightness pixels read crisply
     allowColor: false     // Classic white LEDs by default; true enables full RGB LEDs
   };
