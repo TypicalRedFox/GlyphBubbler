@@ -26,6 +26,17 @@
       }
     }
 
+    const halfGrid = def.gridSize * 0.5;
+    const inset = (def.gapRatio != null ? def.gapRatio : 0.17) * 0.5;
+    let maxCornerDist = halfGrid;
+    for (let i = 0; i < ledCoords.length; i++) {
+      const c = ledCoords[i];
+      const dx = Math.abs(c.x + 0.5 - halfGrid) + (0.5 - inset);
+      const dy = Math.abs(c.y + 0.5 - halfGrid) + (0.5 - inset);
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxCornerDist) maxCornerDist = dist;
+    }
+
     return {
       id: def.id,
       name: def.name,
@@ -37,7 +48,8 @@
       ledCoords: ledCoords,
       gridToLed: gridToLed,
       gapRatio: def.gapRatio,
-      cornerRatio: def.cornerRatio
+      cornerRatio: def.cornerRatio,
+      maxCornerDist: maxCornerDist
     };
   }
 
@@ -147,7 +159,7 @@
     unlitOpacity: 0,      // Off by default (toggleable faint background matrix)
     glowStrength: 0,      // Sharp LEDs by default (toggleable LED glow)
     ledShape: 'square',   // Sharp squares by default ('square' | 'rounded' | 'circle')
-    paddingRatio: 0.065,  // Safe circular margin inside the OPPO Bubble bezel
+    paddingRatio: 0.004,  // ~2px edge-to-edge safety margin at 466px (zero clipped corners)
     gamma: 0.85,          // Natural luminance lift so mid-brightness pixels read crisply
     allowColor: false     // Classic white LEDs by default; true enables full RGB LEDs
   };
@@ -407,9 +419,10 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
 
-    const padding = size * opts.paddingRatio;
-    const matrixSpan = size - padding * 2;
-    const cellStep = matrixSpan / profile.gridSize;
+    const marginPx = Math.max(1.5, size * opts.paddingRatio);
+    const safeRadius = Math.max(1, size * 0.5 - marginPx);
+    const cellStep = safeRadius / (profile.maxCornerDist || profile.gridSize * 0.5);
+    const matrixSpan = cellStep * profile.gridSize;
     const gapRatio = opts.gapRatio != null ? opts.gapRatio : profile.gapRatio;
     const ledSize = Math.max(1, cellStep * (1 - gapRatio));
     const ledOffset = (cellStep - ledSize) / 2;
@@ -711,7 +724,7 @@
     ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, width, height);
 
-    const padding = gridSize >= 320 ? size * 0.015 : size * opts.paddingRatio;
+    const padding = Math.max(1.5, size * opts.paddingRatio);
     const span = size - padding * 2;
     const ox = (width - span) * 0.5;
     const oy = (height - span) * 0.5;
