@@ -43,6 +43,7 @@
       glowStrength: 0.42,
       ledShape: 'square',
       size: 466,
+      quality: 'crisp',
       fps: 'auto',
       loops: 3,
       speed: 1
@@ -115,6 +116,7 @@
     valGlow: document.getElementById('valGlow'),
     segShape: document.getElementById('segShape'),
     segSize: document.getElementById('segSize'),
+    segQuality: document.getElementById('segQuality'),
     segFps: document.getElementById('segFps'),
     valFps: document.getElementById('valFps'),
     segLoops: document.getElementById('segLoops'),
@@ -548,6 +550,7 @@
         loops: state.frames.length === 1 ? 1 : state.settings.loops,
         speed: state.settings.speed,
         fps: state.settings.fps,
+        quality: state.settings.quality,
         signal: controller.signal,
         renderFrameFn: function (ctx, frameItem, rOpts) {
           NS.renderMediaMatrixFrame(ctx, frameItem.canvas, getRenderOptionsForFrame(frameItem, rOpts.size));
@@ -1161,6 +1164,13 @@
     el.specResolution.textContent = val + ' × ' + val + ' OLED';
     scheduleRebuild(false);
   });
+
+  if (el.segQuality) {
+    bindSegmented(el.segQuality, function (val) {
+      state.settings.quality = val;
+      scheduleRebuild(false);
+    });
+  }
 
   bindSegmented(el.segFps, function (val) {
     state.settings.fps = val;

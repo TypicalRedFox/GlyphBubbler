@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=2" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 <body>
   <!-- Lightweight GPU-Upscaled Rotating Holographic Radiant Backdrop -->
@@ -189,17 +189,31 @@
           </div>
 
           <div class="export-grid">
-            <div class="control-group export-full">
+            <div class="control-group">
               <div class="control-label-row">
                 <span class="label-with-tip">
                   <label>Output Resolution</label>
-                  <button type="button" class="tip-btn" aria-label="About Output Resolution" data-tip="MP4 video pixel size. 466px matches the OPPO Bubble OLED 1:1; 720px and 1080px export higher-res square videos.">?</button>
+                  <button type="button" class="tip-btn" aria-label="About Output Resolution" data-tip="MP4 video pixel size. 466px matches the OPPO Bubble OLED 1:1; 720px and 1080px export higher-res square videos (sharper for colored glyphs).">?</button>
                 </span>
               </div>
               <div class="segmented" id="segSize">
                 <button type="button" class="seg-btn active" data-value="466">466px</button>
                 <button type="button" class="seg-btn" data-value="720">720px</button>
                 <button type="button" class="seg-btn" data-value="1080">1080px</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label>Export Quality</label>
+                  <button type="button" class="tip-btn" aria-label="About Export Quality" data-tip="Compact makes tiny files; Crisp (default) uses high-bitrate quality H.264 to remove ringing around LEDs; Lossless disables DCT compression completely for zero artifacts (larger file).">?</button>
+                </span>
+              </div>
+              <div class="segmented" id="segQuality">
+                <button type="button" class="seg-btn" data-value="compact">Compact</button>
+                <button type="button" class="seg-btn active" data-value="crisp">Crisp</button>
+                <button type="button" class="seg-btn" data-value="lossless">Lossless</button>
               </div>
             </div>
 
@@ -482,12 +496,12 @@
     </main>
   </div>
 
-  <script defer src="js/glyph-matrix.js?v=2"></script>
-  <script defer src="js/mp4-muxer.js?v=2"></script>
-  <script defer src="js/h264-fallback.js?v=2"></script>
-  <script defer src="js/video-encoder.js?v=2"></script>
-  <script defer src="js/media-decoder.js?v=2"></script>
-  <script defer src="js/liquid-glass.js?v=2"></script>
-  <script defer src="js/media-app.js?v=2"></script>
+  <script defer src="js/glyph-matrix.js?v=3"></script>
+  <script defer src="js/mp4-muxer.js?v=3"></script>
+  <script defer src="js/h264-fallback.js?v=3"></script>
+  <script defer src="js/video-encoder.js?v=3"></script>
+  <script defer src="js/media-decoder.js?v=3"></script>
+  <script defer src="js/liquid-glass.js?v=3"></script>
+  <script defer src="js/media-app.js?v=3"></script>
 </body>
 </html>

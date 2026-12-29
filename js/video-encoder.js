@@ -81,14 +81,29 @@
     };
   }
 
-  async function findSupportedH264Configs(width, height, fps) {
+  async function findSupportedH264Configs(width, height, fps, quality) {
+    const mode = quality || 'crisp';
     const isLarge = width > 720 || height > 720;
-    const bitrate = isLarge ? 3500000 : 1800000;
+    const isMed = width > 520 || height > 520;
 
-    // Prefer Constrained Baseline (zero B-frames, universal Android/OPPO/iOS playback)
-    const codecs = isLarge
-      ? ['avc1.42E028', 'avc1.4D4028', 'avc1.640028', 'avc1.420028']
-      : ['avc1.42E01F', 'avc1.42E028', 'avc1.4D401F', 'avc1.64001F', 'avc1.42001E'];
+    let bitrate;
+    if (mode === 'compact') {
+      bitrate = isLarge ? 3500000 : 1800000;
+    } else {
+      // Crisp mode: generous bitrate so sharp pixel-art LED edges stay razor clean
+      bitrate = isLarge ? 18000000 : isMed ? 12000000 : 8000000;
+    }
+
+    // Crisp prefers High Profile (CABAC + 8x8 DCT = cleaner sharp squares on black OLED),
+    // while Compact prefers Constrained Baseline for smallest, fastest output.
+    const codecs =
+      mode === 'compact'
+        ? isLarge
+          ? ['avc1.42E028', 'avc1.4D4028', 'avc1.640028', 'avc1.420028']
+          : ['avc1.42E01F', 'avc1.42E028', 'avc1.4D401F', 'avc1.64001F', 'avc1.42001E']
+        : isLarge
+          ? ['avc1.640028', 'avc1.4D4028', 'avc1.42E028', 'avc1.420028']
+          : ['avc1.64001F', 'avc1.640028', 'avc1.4D401F', 'avc1.42E01F', 'avc1.42E028'];
 
     // Prefer software first for non-16-aligned dimensions (like 466px) so mobile hardware
     // encoders that reject odd macroblock alignment don't stall before falling back.
@@ -97,33 +112,60 @@
       ? ['no-preference', 'prefer-software', 'prefer-hardware']
       : ['prefer-software', 'no-preference', 'prefer-hardware'];
 
+    const profiles =
+      mode === 'compact'
+        ? [{ latencyMode: 'realtime', bitrateMode: 'variable' }]
+        : [
+            { latencyMode: 'quality', bitrateMode: 'quantizer', quantizer: 12 },
+            { latencyMode: 'quality', bitrateMode: 'variable' },
+            { latencyMode: 'realtime', bitrateMode: 'variable' }
+          ];
+
     const supported = [];
     const seen = new Set();
 
-    for (let c = 0; c < codecs.length; c++) {
-      for (let a = 0; a < accelerations.length; a++) {
-        const config = {
-          codec: codecs[c],
-          width: width,
-          height: height,
-          bitrate: bitrate,
-          framerate: fps,
-          latencyMode: 'realtime',
-          hardwareAcceleration: accelerations[a],
-          avc: { format: 'avc' }
-        };
-        try {
-          const support = await VideoEncoder.isConfigSupported(config);
-          if (support && support.supported) {
-            const finalCfg = support.config || config;
-            const key = finalCfg.codec + '|' + (finalCfg.hardwareAcceleration || accelerations[a]) + '|' + width;
-            if (!seen.has(key)) {
-              seen.add(key);
-              supported.push(finalCfg);
-            }
+    for (let p = 0; p < profiles.length; p++) {
+      const prof = profiles[p];
+      for (let c = 0; c < codecs.length; c++) {
+        for (let a = 0; a < accelerations.length; a++) {
+          const config = {
+            codec: codecs[c],
+            width: width,
+            height: height,
+            framerate: fps,
+            latencyMode: prof.latencyMode,
+            bitrateMode: prof.bitrateMode,
+            hardwareAcceleration: accelerations[a],
+            avc: { format: 'avc' }
+          };
+          if (prof.bitrateMode !== 'quantizer') {
+            config.bitrate = bitrate;
           }
-        } catch (err) {
-          // Try next codec/acceleration combination
+          try {
+            const support = await VideoEncoder.isConfigSupported(config);
+            if (support && support.supported) {
+              const finalCfg = Object.assign({}, support.config || config);
+              if (prof.quantizer != null && finalCfg.bitrateMode === 'quantizer') {
+                finalCfg._quantizer = prof.quantizer;
+              }
+              const key =
+                finalCfg.codec +
+                '|' +
+                (finalCfg.hardwareAcceleration || accelerations[a]) +
+                '|' +
+                (finalCfg.latencyMode || prof.latencyMode) +
+                '|' +
+                (finalCfg.bitrateMode || prof.bitrateMode) +
+                '|' +
+                width;
+              if (!seen.has(key)) {
+                seen.add(key);
+                supported.push(finalCfg);
+              }
+            }
+          } catch (err) {
+            // Try next codec/acceleration/profile combination
+          }
         }
       }
     }
@@ -140,6 +182,7 @@
       };
     const loops = opts.loops || 1;
     const speed = opts.speed || 1;
+    const quality = opts.quality || 'crisp'; // 'compact' | 'crisp' | 'lossless'
     const requestedFps = opts.fps && opts.fps !== 'auto' ? Number(opts.fps) : 0;
     const onProgress = opts.onProgress || function () {};
     const signal = opts.signal || null;
@@ -160,13 +203,14 @@
     }
 
     const forceJsEncoder =
-      typeof location !== 'undefined' && /[?&]encoder=js\b/i.test(location.search || '');
+      quality === 'lossless' ||
+      (typeof location !== 'undefined' && /[?&]encoder=js\b/i.test(location.search || ''));
 
     if (!forceJsEncoder && typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
       for (let sIdx = 0; sIdx < candidateSizes.length; sIdx++) {
         const trySize = candidateSizes[sIdx];
         const tryRenderOpts = Object.assign({}, baseRenderOpts, { size: trySize });
-        const configs = await findSupportedH264Configs(trySize, trySize, fps);
+        const configs = await findSupportedH264Configs(trySize, trySize, fps, quality);
 
         for (let i = 0; i < configs.length; i++) {
           if (signal && signal.aborted) {
@@ -291,7 +335,10 @@
       }
     });
 
-    encoder.configure(config);
+    const quantizer = config._quantizer;
+    const cleanConfig = Object.assign({}, config);
+    delete cleanConfig._quantizer;
+    encoder.configure(cleanConfig);
 
     // Keep keyframes spaced cleanly (every ~2s, at least 10 frames) so low-fps stills stay tiny
     const keyframeInterval = Math.max(10, Math.min(fps * 2, 60));
@@ -317,7 +364,10 @@
         });
 
         const isKey = i === 0 || i % keyframeInterval === 0;
-        encoder.encode(frame, { keyFrame: isKey });
+        const encodeOpts = quantizer != null
+          ? { keyFrame: isKey, avc: { quantizer: quantizer } }
+          : { keyFrame: isKey };
+        encoder.encode(frame, encodeOpts);
         frame.close();
 
         if (i % 2 === 0 || i === timeline.length - 1) {

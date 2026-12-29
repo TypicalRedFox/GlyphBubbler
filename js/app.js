@@ -25,6 +25,7 @@
       glowStrength: 0.42,
       ledShape: 'square',
       size: 466,
+      quality: 'crisp',
       fps: 'auto',
       loops: 3,
       speed: 1
@@ -88,6 +89,7 @@
     valGlow: document.getElementById('valGlow'),
     segShape: document.getElementById('segShape'),
     segSize: document.getElementById('segSize'),
+    segQuality: document.getElementById('segQuality'),
     segFps: document.getElementById('segFps'),
     valFps: document.getElementById('valFps'),
     segLoops: document.getElementById('segLoops'),
@@ -343,6 +345,7 @@
         loops: state.settings.loops,
         speed: state.settings.speed,
         fps: state.settings.fps,
+        quality: state.settings.quality,
         signal: controller.signal,
         onProgress: function (p) {
           const pct = Math.max(5, Math.min(100, Math.round(p.progress * 100)));
@@ -749,6 +752,13 @@
     el.specResolution.textContent = val + ' × ' + val + ' OLED';
     scheduleRebuild();
   });
+
+  if (el.segQuality) {
+    bindSegmented(el.segQuality, function (val) {
+      state.settings.quality = val;
+      scheduleRebuild();
+    });
+  }
 
   if (el.segFps) {
     bindSegmented(el.segFps, function (val) {
