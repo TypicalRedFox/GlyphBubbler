@@ -16,11 +16,13 @@
     debounceTimer: null,
     settings: {
       matrixMode: 'auto', // 'auto' | 'np3' | 'np4a'
-      showBackgroundMatrix: true,
+      showBackgroundMatrix: false,
       unlitOpacity: 0.11,
+      showGlow: false,
       glowStrength: 0.42,
-      ledShape: 'rounded',
+      ledShape: 'square',
       size: 466,
+      fps: 'auto',
       loops: 3,
       speed: 1
     }
@@ -28,7 +30,10 @@
 
   // DOM References
   const el = {
-    btnTopUpload: document.getElementById('btnTopUpload'),
+    btnStageUpload: document.getElementById('btnStageUpload'),
+    bubbleNotice: document.getElementById('bubbleNotice'),
+    jsonHelpWrap: document.getElementById('jsonHelpWrap'),
+    btnJsonHelp: document.getElementById('btnJsonHelp'),
     statusPill: document.getElementById('statusPill'),
     statusText: document.getElementById('statusText'),
     modeMp4: document.getElementById('modeMp4'),
@@ -74,10 +79,14 @@
     unlitSliderWrap: document.getElementById('unlitSliderWrap'),
     sliderUnlit: document.getElementById('sliderUnlit'),
     valUnlit: document.getElementById('valUnlit'),
+    toggleGlow: document.getElementById('toggleGlow'),
+    glowSliderWrap: document.getElementById('glowSliderWrap'),
     sliderGlow: document.getElementById('sliderGlow'),
     valGlow: document.getElementById('valGlow'),
     segShape: document.getElementById('segShape'),
     segSize: document.getElementById('segSize'),
+    segFps: document.getElementById('segFps'),
+    valFps: document.getElementById('valFps'),
     segLoops: document.getElementById('segLoops'),
     segSpeed: document.getElementById('segSpeed')
   };
@@ -116,7 +125,7 @@
       profileId: getEffectiveProfileId(),
       size: overrideSize || state.settings.size,
       unlitOpacity: state.settings.showBackgroundMatrix ? state.settings.unlitOpacity : 0,
-      glowStrength: state.settings.glowStrength,
+      glowStrength: state.settings.showGlow ? state.settings.glowStrength : 0,
       ledShape: state.settings.ledShape
     };
   }
@@ -150,10 +159,19 @@
       .replace(/^-+|-+$/g, '') || 'glyph-bubble';
   }
 
+  function getIdleRenderOptions(overrideSize) {
+    const opts = getRenderOptions(overrideSize);
+    // In Nothing hardware theme, show the faint unpowered physical LED grid when idle so the display isn't a black void
+    if (document.documentElement.dataset.theme !== 'glass' && opts.unlitOpacity === 0) {
+      opts.unlitOpacity = 0.13;
+    }
+    return opts;
+  }
+
   function drawIdleMatrix() {
     el.glyphCanvas.width = 466;
     el.glyphCanvas.height = 466;
-    NS.renderGlyphFrame(mainCtx, null, getRenderOptions(466));
+    NS.renderGlyphFrame(mainCtx, null, getIdleRenderOptions(466));
   }
 
   function drawActiveFrame() {
@@ -203,7 +221,7 @@
       state.animation.frames.length + ' frames · ' + (state.animation.totalDurationMs / 1000).toFixed(2) + 's per loop';
 
     const thumbRenderOpts = Object.assign({}, getRenderOptions(96), {
-      glowStrength: state.settings.glowStrength * 0.75
+      glowStrength: state.settings.showGlow ? state.settings.glowStrength * 0.75 : 0
     });
 
     state.animation.frames.forEach(function (frame, idx) {
@@ -277,6 +295,7 @@
         renderOptions: getRenderOptions(),
         loops: state.settings.loops,
         speed: state.settings.speed,
+        fps: state.settings.fps,
         signal: controller.signal,
         onProgress: function (p) {
           const pct = Math.max(5, Math.min(100, Math.round(p.progress * 100)));
@@ -343,6 +362,7 @@
       state.activeFrameIndex = 0;
       el.bubbleHardware.classList.remove('is-idle');
       el.bubbleHardware.removeAttribute('title');
+      if (el.bubbleNotice) el.bubbleNotice.hidden = true;
 
       // Always return to Auto on new file load so the matrix automatically adapts to NP(3) or NP(4a) Pro
       state.settings.matrixMode = 'auto';
@@ -428,15 +448,46 @@
   }
 
   // Event Wiring
-  el.btnTopUpload.addEventListener('click', function () {
-    el.fileInput.click();
-  });
+  if (el.btnStageUpload) {
+    el.btnStageUpload.addEventListener('click', function () {
+      el.fileInput.click();
+    });
+  }
+
+  if (el.bubbleNotice) {
+    el.bubbleNotice.addEventListener('click', function () {
+      el.fileInput.click();
+    });
+  }
 
   el.bubbleHardware.addEventListener('click', function () {
     if (!state.animation) {
       el.fileInput.click();
     }
   });
+
+  // Question-mark JSON help popover (tap/click toggle + outside/Escape close; desktop hover handled in CSS)
+  if (el.btnJsonHelp && el.jsonHelpWrap) {
+    function setHelpOpen(open) {
+      el.jsonHelpWrap.classList.toggle('is-open', open);
+      el.btnJsonHelp.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+
+    el.btnJsonHelp.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setHelpOpen(!el.jsonHelpWrap.classList.contains('is-open'));
+    });
+
+    document.addEventListener('click', function (e) {
+      if (!el.jsonHelpWrap.contains(e.target)) {
+        setHelpOpen(false);
+      }
+    });
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') setHelpOpen(false);
+    });
+  }
 
   el.dropzone.addEventListener('click', function () {
     el.fileInput.click();
@@ -555,6 +606,15 @@
     syncSliderTrack(el.sliderUnlit);
   }
 
+  function syncGlowControlUI() {
+    const enabled = state.settings.showGlow;
+    el.toggleGlow.checked = enabled;
+    el.sliderGlow.disabled = !enabled;
+    el.glowSliderWrap.classList.toggle('disabled', !enabled);
+    el.valGlow.textContent = enabled ? Math.round(state.settings.glowStrength * 100) + '%' : 'Off';
+    syncSliderTrack(el.sliderGlow);
+  }
+
   // Look controls
   el.toggleUnlit.addEventListener('change', function () {
     state.settings.showBackgroundMatrix = el.toggleUnlit.checked;
@@ -572,28 +632,36 @@
     scheduleRebuild();
   });
 
+  el.toggleGlow.addEventListener('change', function () {
+    state.settings.showGlow = el.toggleGlow.checked;
+    syncGlowControlUI();
+    scheduleRebuild();
+  });
+
   el.sliderGlow.addEventListener('input', function () {
     const pct = Number(el.sliderGlow.value);
     state.settings.glowStrength = pct / 100;
-    el.valGlow.textContent = pct + '%';
-    syncSliderTrack(el.sliderGlow);
+    if (!state.settings.showGlow) {
+      state.settings.showGlow = true;
+    }
+    syncGlowControlUI();
     scheduleRebuild();
   });
 
   el.btnResetLook.addEventListener('click', function () {
     state.settings.matrixMode = 'auto';
-    state.settings.showBackgroundMatrix = true;
+    state.settings.showBackgroundMatrix = false;
     state.settings.unlitOpacity = 0.11;
+    state.settings.showGlow = false;
     state.settings.glowStrength = 0.42;
-    state.settings.ledShape = 'rounded';
+    state.settings.ledShape = 'square';
     syncSegmentedActive(el.segMatrix, 'auto');
     syncMatrixUI();
     el.sliderUnlit.value = '11';
     syncUnlitControlUI();
     el.sliderGlow.value = '42';
-    el.valGlow.textContent = '42%';
-    syncSliderTrack(el.sliderGlow);
-    syncSegmentedActive(el.segShape, 'rounded');
+    syncGlowControlUI();
+    syncSegmentedActive(el.segShape, 'square');
     scheduleRebuild();
   });
 
@@ -614,6 +682,30 @@
     scheduleRebuild();
   });
 
+  if (el.segFps) {
+    bindSegmented(el.segFps, function (val) {
+      state.settings.fps = val;
+      if (el.valFps) el.valFps.textContent = val === 'auto' ? 'Auto' : val + ' fps';
+      scheduleRebuild();
+    });
+  }
+
+  // Register idle LED pixel ripple hook (sharp stepped ping in Nothing theme, flowy wave in Glass theme)
+  NS.renderIdlePixelRipple = function (waveRadius, style) {
+    if (state.animation) return false;
+    el.glyphCanvas.width = 466;
+    el.glyphCanvas.height = 466;
+    const opts = getIdleRenderOptions(466);
+    const builder = style === 'sharp' ? NS.buildSharpPixelRippleFrame : NS.buildPixelRippleFrame;
+    const pixels = waveRadius != null ? builder(opts.profileId, waveRadius) : null;
+    NS.renderGlyphFrame(mainCtx, pixels, opts);
+    return true;
+  };
+
+  window.addEventListener('gb:themechange', function () {
+    if (!state.animation) drawIdleMatrix();
+  });
+
   bindSegmented(el.segLoops, function (val) {
     state.settings.loops = Number(val);
     scheduleRebuild();
@@ -627,6 +719,6 @@
   // Initial render: show the faint circular matrix on pure black OLED
   syncMatrixUI();
   syncUnlitControlUI();
-  syncSliderTrack(el.sliderGlow);
+  syncGlowControlUI();
   drawIdleMatrix();
 })(window);

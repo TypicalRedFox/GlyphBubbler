@@ -1,26 +1,34 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="nothing">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#080c16" />
+  <meta name="theme-color" content="#050505" />
   <title>GlyphBubble — Nothing Glyph Matrix to OPPO Bubble MP4</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23090a0c' stroke='%239da3ae' stroke-width='2'/%3E%3Cg fill='%23464952'%3E%3Crect x='8' y='8' width='4' height='4' rx='1'/%3E%3Crect x='14' y='8' width='4' height='4' rx='1'/%3E%3Crect x='20' y='8' width='4' height='4' rx='1'/%3E%3Crect x='8' y='14' width='4' height='4' rx='1'/%3E%3Crect x='20' y='14' width='4' height='4' rx='1'/%3E%3Crect x='8' y='20' width='4' height='4' rx='1'/%3E%3Crect x='14' y='20' width='4' height='4' rx='1'/%3E%3Crect x='20' y='20' width='4' height='4' rx='1'/%3E%3C/g%3E%3Crect x='14' y='14' width='4' height='4' rx='1' fill='%23d71921'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('glyphbubble-theme');
+        if (t === 'glass' || t === 'nothing') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <!-- ColorOS 17 Light Field Ambient Backdrop -->
+  <!-- Lightweight GPU-Upscaled Rotating Holographic Radiant Backdrop -->
   <div class="ambient-field" aria-hidden="true">
-    <div class="ambient-orb orb-1"></div>
-    <div class="ambient-orb orb-2"></div>
-    <div class="ambient-orb orb-3"></div>
+    <canvas id="holoBg" class="holo-canvas" width="128" height="128"></canvas>
+    <div class="holo-shimmer"></div>
   </div>
 
   <div class="app-shell">
     <header class="topbar">
-      <div class="brand">
+      <a href="index.html" class="brand">
         <span class="brand-matrix" aria-hidden="true">
           <i></i><i></i><i></i>
           <i></i><i class="lit"></i><i></i>
@@ -30,54 +38,124 @@
           <span class="brand-name">GLYPHBUBBLE</span>
           <span class="brand-sub">NP(3) &middot; NP(4a) PRO &rarr; OPPO BUBBLE</span>
         </div>
-      </div>
+      </a>
 
-      <div class="topbar-actions">
-        <button id="btnTopUpload" class="btn btn-primary btn-top-upload" type="button">
-          Upload JSON
+      <div class="topbar-right">
+        <button
+          id="btnThemeToggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch UI theme"
+          aria-pressed="false"
+          title="Switch to Liquid Glass theme"
+        >
+          <span class="theme-prism-sheen" aria-hidden="true"></span>
+          <span class="theme-eclipse" aria-hidden="true"></span>
+          <span class="theme-toggle-inner">
+            <span class="theme-dot" aria-hidden="true"></span>
+            <span class="theme-label" id="themeToggleLabel">Glass</span>
+          </span>
         </button>
+
+        <nav class="topbar-nav" aria-label="Main navigation">
+          <a href="index.html" class="nav-pill active" aria-current="page">JSON to Glyph</a>
+          <a href="media.html" class="nav-pill">Media to Bubble</a>
+          <a href="draw.html" class="nav-pill">Draw Glyph</a>
+        </nav>
+
+        <a href="help.html" class="nav-help-btn">Need help?</a>
       </div>
     </header>
 
     <main class="workspace">
-      <!-- Left: OPPO Bubble Circular Hardware Preview & MP4 Player -->
-      <section class="stage-card">
+      <!-- Left Column: Circular Hardware Preview & Unified MP4 Export Dock -->
+      <div class="stage-column">
+        <section class="stage-card">
         <div class="stage-header">
           <div class="status-pill" id="statusPill" data-state="idle">
             <span class="status-dot"></span>
             <span id="statusText">Upload a Glyph JSON to generate MP4</span>
           </div>
 
-          <div class="view-toggle" role="tablist" aria-label="Preview mode">
-            <button class="seg-btn active" id="modeMp4" type="button" data-mode="mp4">MP4 Video</button>
-            <button class="seg-btn" id="modeFrame" type="button" data-mode="frame">Frame Inspect</button>
+          <div class="stage-header-right">
+            <div class="view-toggle" role="tablist" aria-label="Preview mode">
+              <button class="seg-btn active" id="modeMp4" type="button" data-mode="mp4">MP4 Video</button>
+              <button class="seg-btn" id="modeFrame" type="button" data-mode="frame">Frame Inspect</button>
+            </div>
+
+            <!-- Question-mark popover for finding Glyph JSON files -->
+            <div class="json-help-wrap" id="jsonHelpWrap">
+              <button
+                id="btnJsonHelp"
+                class="icon-btn help-pop-btn"
+                type="button"
+                aria-label="Need Glyph JSON files?"
+                aria-expanded="false"
+                aria-controls="jsonHelpPopover"
+              >
+                ?
+              </button>
+
+              <div class="json-popover" id="jsonHelpPopover" role="dialog" aria-label="Where to get Glyph JSON files">
+                <p class="popover-title">Need JSONs to work with?</p>
+                <p class="popover-text">
+                  Grab free community Nothing Phone (3) &amp; Phone (4a) Pro Glyph animations from Glyph Museum.
+                </p>
+                <div class="popover-important">
+                  <strong>Important:</strong> Make sure to download animations as <code>.json</code> so GlyphBubble can read them frame by frame.
+                </div>
+                <a
+                  href="https://app.glyphmuseum.com/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn btn-primary btn-sm popover-link"
+                >
+                  Browse Glyph Museum
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                    <polyline points="15 3 21 3 21 9"></polyline>
+                    <line x1="10" y1="14" x2="21" y2="3"></line>
+                  </svg>
+                </a>
+              </div>
+            </div>
           </div>
         </div>
 
         <div class="bubble-stage">
-          <div class="bubble-hardware is-idle" id="bubbleHardware" title="Tap to upload a Glyph JSON">
-            <span class="bubble-side-btn" aria-hidden="true"></span>
-            <div class="bubble-bezel">
-              <div class="bubble-screen">
-                <!-- Live MP4 Video Player (actual generated MP4 blob) -->
-                <video
-                  id="mp4Preview"
-                  class="bubble-media"
-                  autoplay
-                  loop
-                  muted
-                  playsinline
-                  webkit-playsinline
-                  hidden
-                ></video>
+          <button id="bubbleNotice" class="bubble-notice" type="button">
+            <span class="notice-dot" aria-hidden="true"></span>
+            <span>Click the OPPO Bubble below to add a <code>.json</code> file</span>
+          </button>
 
-                <!-- Interactive Canvas (idle faint matrix + frame-by-frame inspector) -->
-                <canvas id="glyphCanvas" class="bubble-media" width="466" height="466"></canvas>
+          <div class="bubble-wrap" id="bubbleWrap">
+            <span class="bubble-ripple ripple-outer-1" aria-hidden="true"></span>
+            <span class="bubble-ripple ripple-outer-2" aria-hidden="true"></span>
 
-                <!-- Encoding Progress Overlay -->
-                <div class="encode-overlay" id="encodeOverlay" hidden>
-                  <div class="encode-ring"></div>
-                  <span id="encodeOverlayText">Building MP4…</span>
+            <div class="bubble-hardware is-idle" id="bubbleHardware" title="Click to add a Glyph JSON file">
+              <span class="bubble-side-btn" aria-hidden="true"></span>
+              <div class="bubble-bezel">
+                <div class="bubble-screen">
+                  <!-- Live MP4 Video Player (actual generated MP4 blob) -->
+                  <video
+                    id="mp4Preview"
+                    class="bubble-media"
+                    autoplay
+                    loop
+                    muted
+                    playsinline
+                    webkit-playsinline
+                    hidden
+                  ></video>
+
+                  <!-- Interactive Canvas (idle faint matrix + frame-by-frame inspector) -->
+                  <canvas id="glyphCanvas" class="bubble-media" width="466" height="466"></canvas>
+
+                  <!-- Encoding Progress Overlay -->
+                  <div class="encode-overlay" id="encodeOverlay" hidden>
+                    <div class="encode-ring"></div>
+                    <span id="encodeOverlayText">Building MP4…</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -91,7 +169,7 @@
           </div>
         </div>
 
-        <!-- Primary Download & Playback Controls -->
+        <!-- Playback Transport & Quick Upload -->
         <div class="stage-footer">
           <div class="playback-bar">
             <button id="btnPlayPause" class="icon-btn" type="button" disabled title="Play / Pause">
@@ -107,19 +185,13 @@
               <div class="progress-fill" id="encodeProgressFill"></div>
             </div>
             <span class="frame-counter" id="frameCounter">0 / 0</span>
-          </div>
-
-          <div class="download-actions">
-            <button id="btnDownloadMp4" class="btn btn-primary" type="button" disabled>
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <button id="btnStageUpload" class="btn btn-secondary btn-sm stage-upload-btn" type="button">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                <polyline points="7 10 12 15 17 10"></polyline>
-                <line x1="12" y1="15" x2="12" y2="3"></line>
+                <polyline points="17 8 12 3 7 8"></polyline>
+                <line x1="12" y1="3" x2="12" y2="15"></line>
               </svg>
-              <span id="downloadMp4Label">Download MP4</span>
-            </button>
-            <button id="btnDownloadPng" class="btn btn-secondary" type="button" disabled title="Export current frame as PNG">
-              PNG Frame
+              <span>Upload JSON</span>
             </button>
           </div>
         </div>
@@ -133,6 +205,92 @@
           <div class="filmstrip" id="filmstrip" role="list"></div>
         </div>
       </section>
+
+      <!-- Unified MP4 Export & Download Module -->
+      <section class="panel-card export-card">
+        <div class="panel-heading">
+          <span class="section-label">MP4 EXPORT &amp; DOWNLOAD</span>
+          <span class="mono-tag">H.264 &middot; CFR</span>
+        </div>
+
+        <div class="export-grid">
+          <div class="control-group export-full">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>Output Resolution</label>
+                <button type="button" class="tip-btn" aria-label="About Resolution" data-tip="Exported MP4 size. 466px matches the OPPO Bubble's native circular OLED 1:1; 720px and 1080px export larger HD square videos.">?</button>
+              </span>
+            </div>
+            <div class="segmented" id="segSize">
+              <button type="button" class="seg-btn active" data-value="466">466px Bubble</button>
+              <button type="button" class="seg-btn" data-value="720">720px</button>
+              <button type="button" class="seg-btn" data-value="1080">1080px</button>
+            </div>
+          </div>
+
+          <div class="control-group export-full">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>Frame Rate (FPS)</label>
+                <button type="button" class="tip-btn" aria-label="About Frame Rate" data-tip="Auto picks the lowest exact FPS needed for your frame timing to keep files small. Choose a manual FPS (1 to 60) if needed.">?</button>
+              </span>
+              <span class="control-value" id="valFps">Auto</span>
+            </div>
+            <div class="segmented segmented-fps" id="segFps">
+              <button type="button" class="seg-btn active" data-value="auto">Auto</button>
+              <button type="button" class="seg-btn" data-value="1">1</button>
+              <button type="button" class="seg-btn" data-value="5">5</button>
+              <button type="button" class="seg-btn" data-value="15">15</button>
+              <button type="button" class="seg-btn" data-value="24">24</button>
+              <button type="button" class="seg-btn" data-value="30">30</button>
+              <button type="button" class="seg-btn" data-value="60">60</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>Loop Count</label>
+                <button type="button" class="tip-btn" aria-label="About Loop Count" data-tip="Repeats the animation inside the MP4 file. Higher makes a longer clip so short glyphs loop seamlessly on the Bubble.">?</button>
+              </span>
+            </div>
+            <div class="segmented" id="segLoops">
+              <button type="button" class="seg-btn" data-value="1">1&times;</button>
+              <button type="button" class="seg-btn active" data-value="3">3&times;</button>
+              <button type="button" class="seg-btn" data-value="5">5&times;</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>Speed</label>
+                <button type="button" class="tip-btn" aria-label="About Speed" data-tip="Adjusts playback speed: lower (0.5×) slows the animation down; higher (1.5×) makes it play faster.">?</button>
+              </span>
+            </div>
+            <div class="segmented" id="segSpeed">
+              <button type="button" class="seg-btn" data-value="0.5">0.5&times;</button>
+              <button type="button" class="seg-btn active" data-value="1">1&times;</button>
+              <button type="button" class="seg-btn" data-value="1.5">1.5&times;</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="export-actions">
+          <button id="btnDownloadMp4" class="btn btn-primary" type="button" disabled>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="downloadMp4Label">Download MP4</span>
+          </button>
+          <button id="btnDownloadPng" class="btn btn-secondary" type="button" disabled title="Export current frame as PNG">
+            PNG Frame
+          </button>
+        </div>
+      </section>
+      </div>
 
       <!-- Right: JSON Input & OPPO Bubble OLED Render Settings -->
       <aside class="controls-panel">
@@ -194,7 +352,10 @@
 
           <div class="control-group">
             <div class="control-label-row">
-              <label>Matrix Layout</label>
+              <span class="label-with-tip">
+                <label>Matrix Layout</label>
+                <button type="button" class="tip-btn" aria-label="About Matrix Layout" data-tip="Auto matches your uploaded JSON (489 LEDs for Phone 3, 137 for Phone 4a Pro). Pick a device manually to resample the glyph into its LED grid.">?</button>
+              </span>
               <span class="control-value" id="valMatrixMode">Auto &middot; 489 LEDs</span>
             </div>
             <div class="segmented" id="segMatrix">
@@ -206,80 +367,61 @@
 
           <div class="control-group">
             <div class="control-toggle-row">
-              <label for="toggleUnlit">Background Matrix (Unlit LEDs)</label>
+              <span class="label-with-tip">
+                <label for="toggleUnlit">Background Matrix (Unlit LEDs)</label>
+                <button type="button" class="tip-btn" aria-label="About Background Matrix" data-tip="Shows all unlit LEDs faintly on the pure black OLED so the flat OPPO Bubble looks like a real physical LED matrix. Turn off for pure black behind lit pixels.">?</button>
+              </span>
               <label class="switch" aria-label="Toggle background LED matrix">
-                <input id="toggleUnlit" type="checkbox" checked />
+                <input id="toggleUnlit" type="checkbox" />
                 <span class="switch-track"></span>
               </label>
             </div>
-            <div class="sub-slider" id="unlitSliderWrap">
+            <div class="sub-slider disabled" id="unlitSliderWrap">
               <div class="control-label-row">
-                <label for="sliderUnlit" class="sub-label">Matrix Brightness</label>
-                <span class="control-value" id="valUnlit">11%</span>
+                <span class="label-with-tip">
+                  <label for="sliderUnlit" class="sub-label">Matrix Brightness</label>
+                  <button type="button" class="tip-btn" aria-label="About Matrix Brightness" data-tip="Higher makes the unlit background LEDs brighter and more visible; lower makes them subtler and darker against the OLED screen.">?</button>
+                </span>
+                <span class="control-value" id="valUnlit">Off</span>
               </div>
-              <input id="sliderUnlit" type="range" min="1" max="40" step="1" value="11" />
+              <input id="sliderUnlit" type="range" min="1" max="40" step="1" value="11" disabled />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-toggle-row">
+              <span class="label-with-tip">
+                <label for="toggleGlow">White LED Glow</label>
+                <button type="button" class="tip-btn" aria-label="About White LED Glow" data-tip="Adds a soft light-diffuser bloom around lit white LEDs. Leave off for razor-sharp pixels, or switch on for a glowing under-glass effect.">?</button>
+              </span>
+              <label class="switch" aria-label="Toggle white LED glow">
+                <input id="toggleGlow" type="checkbox" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div class="sub-slider disabled" id="glowSliderWrap">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label for="sliderGlow" class="sub-label">Glow Intensity</label>
+                  <button type="button" class="tip-btn" aria-label="About Glow Intensity" data-tip="Higher creates a wider, softer white halo around active LEDs; lower keeps the bloom tight and subtle.">?</button>
+                </span>
+                <span class="control-value" id="valGlow">Off</span>
+              </div>
+              <input id="sliderGlow" type="range" min="5" max="100" step="1" value="42" disabled />
             </div>
           </div>
 
           <div class="control-group">
             <div class="control-label-row">
-              <label for="sliderGlow">White LED Glow</label>
-              <span class="control-value" id="valGlow">42%</span>
-            </div>
-            <input id="sliderGlow" type="range" min="0" max="100" step="2" value="42" />
-          </div>
-
-          <div class="control-group">
-            <div class="control-label-row">
-              <label>LED Pixel Shape</label>
+              <span class="label-with-tip">
+                <label>LED Pixel Shape</label>
+                <button type="button" class="tip-btn" aria-label="About LED Pixel Shape" data-tip="Changes the shape of each LED cell: Sharp for crisp squares, Rounded for softened Nothing-style squares, or Circle for round dots.">?</button>
+              </span>
             </div>
             <div class="segmented" id="segShape">
-              <button type="button" class="seg-btn active" data-value="rounded">Rounded</button>
+              <button type="button" class="seg-btn active" data-value="square">Sharp</button>
+              <button type="button" class="seg-btn" data-value="rounded">Rounded</button>
               <button type="button" class="seg-btn" data-value="circle">Circle</button>
-              <button type="button" class="seg-btn" data-value="square">Sharp</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- MP4 Export Settings -->
-        <section class="panel-card">
-          <div class="panel-heading">
-            <span class="section-label">03 / MP4 EXPORT</span>
-            <span class="mono-tag">H.264 &middot; CFR</span>
-          </div>
-
-          <div class="control-group">
-            <div class="control-label-row">
-              <label>Resolution</label>
-            </div>
-            <div class="segmented" id="segSize">
-              <button type="button" class="seg-btn active" data-value="466">466px Bubble</button>
-              <button type="button" class="seg-btn" data-value="720">720px</button>
-              <button type="button" class="seg-btn" data-value="1080">1080px</button>
-            </div>
-          </div>
-
-          <div class="control-row-split">
-            <div class="control-group">
-              <div class="control-label-row">
-                <label>Loop Count</label>
-              </div>
-              <div class="segmented" id="segLoops">
-                <button type="button" class="seg-btn" data-value="1">1&times;</button>
-                <button type="button" class="seg-btn active" data-value="3">3&times;</button>
-                <button type="button" class="seg-btn" data-value="5">5&times;</button>
-              </div>
-            </div>
-
-            <div class="control-group">
-              <div class="control-label-row">
-                <label>Speed</label>
-              </div>
-              <div class="segmented" id="segSpeed">
-                <button type="button" class="seg-btn" data-value="0.5">0.5&times;</button>
-                <button type="button" class="seg-btn active" data-value="1">1&times;</button>
-                <button type="button" class="seg-btn" data-value="1.5">1.5&times;</button>
-              </div>
             </div>
           </div>
         </section>

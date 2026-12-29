@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="nothing">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <title>Draw Glyph — GlyphBubble</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23090a0c' stroke='%239da3ae' stroke-width='2'/%3E%3Cg fill='%23464952'%3E%3Crect x='8' y='8' width='4' height='4' rx='1'/%3E%3Crect x='14' y='8' width='4' height='4' rx='1'/%3E%3Crect x='20' y='8' width='4' height='4' rx='1'/%3E%3Crect x='8' y='14' width='4' height='4' rx='1'/%3E%3Crect x='20' y='14' width='4' height='4' rx='1'/%3E%3Crect x='8' y='20' width='4' height='4' rx='1'/%3E%3Crect x='14' y='20' width='4' height='4' rx='1'/%3E%3Crect x='20' y='20' width='4' height='4' rx='1'/%3E%3C/g%3E%3Crect x='14' y='14' width='4' height='4' rx='1' fill='%23d71921'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('glyphbubble-theme');
+        if (t === 'glass' || t === 'nothing') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Lightweight GPU-Upscaled Rotating Holographic Radiant Backdrop -->
+  <div class="ambient-field" aria-hidden="true">
+    <canvas id="holoBg" class="holo-canvas" width="128" height="128"></canvas>
+    <div class="holo-shimmer"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="index.html" class="brand">
+        <span class="brand-matrix" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <i></i><i class="lit"></i><i></i>
+          <i></i><i></i><i></i>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">GLYPHBUBBLE</span>
+          <span class="brand-sub">NP(3) &middot; NP(4a) PRO &rarr; OPPO BUBBLE</span>
+        </div>
+      </a>
+
+      <div class="topbar-right">
+        <button
+          id="btnThemeToggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch UI theme"
+          aria-pressed="false"
+          title="Switch to Liquid Glass theme"
+        >
+          <span class="theme-prism-sheen" aria-hidden="true"></span>
+          <span class="theme-eclipse" aria-hidden="true"></span>
+          <span class="theme-toggle-inner">
+            <span class="theme-dot" aria-hidden="true"></span>
+            <span class="theme-label" id="themeToggleLabel">Glass</span>
+          </span>
+        </button>
+
+        <nav class="topbar-nav" aria-label="Main navigation">
+          <a href="index.html" class="nav-pill">JSON to Glyph</a>
+          <a href="media.html" class="nav-pill">Media to Bubble</a>
+          <a href="draw.html" class="nav-pill active" aria-current="page">Draw Glyph</a>
+        </nav>
+
+        <a href="help.html" class="nav-help-btn">Need help?</a>
+      </div>
+    </header>
+
+    <main class="help-workspace">
+      <section class="stage-card help-card" aria-label="Draw Glyph studio">
+        <div class="panel-heading">
+          <span class="section-label">DRAW GLYPH FRAME BY FRAME</span>
+        </div>
+        <div class="help-placeholder"></div>
+      </section>
+    </main>
+  </div>
+
+  <script defer src="js/liquid-glass.js"></script>
+</body>
+</html>

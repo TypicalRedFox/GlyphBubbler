@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="nothing">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#050505" />
+  <title>Media to Bubble — GlyphBubble</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23090a0c' stroke='%239da3ae' stroke-width='2'/%3E%3Cg fill='%23464952'%3E%3Crect x='8' y='8' width='4' height='4' rx='1'/%3E%3Crect x='14' y='8' width='4' height='4' rx='1'/%3E%3Crect x='20' y='8' width='4' height='4' rx='1'/%3E%3Crect x='8' y='14' width='4' height='4' rx='1'/%3E%3Crect x='20' y='14' width='4' height='4' rx='1'/%3E%3Crect x='8' y='20' width='4' height='4' rx='1'/%3E%3Crect x='14' y='20' width='4' height='4' rx='1'/%3E%3Crect x='20' y='20' width='4' height='4' rx='1'/%3E%3C/g%3E%3Crect x='14' y='14' width='4' height='4' rx='1' fill='%23d71921'/%3E%3C/svg%3E" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('glyphbubble-theme');
+        if (t === 'glass' || t === 'nothing') document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Lightweight GPU-Upscaled Rotating Holographic Radiant Backdrop -->
+  <div class="ambient-field" aria-hidden="true">
+    <canvas id="holoBg" class="holo-canvas" width="128" height="128"></canvas>
+    <div class="holo-shimmer"></div>
+  </div>
+
+  <div class="app-shell">
+    <header class="topbar">
+      <a href="index.html" class="brand">
+        <span class="brand-matrix" aria-hidden="true">
+          <i></i><i></i><i></i>
+          <i></i><i class="lit"></i><i></i>
+          <i></i><i></i><i></i>
+        </span>
+        <div class="brand-text">
+          <span class="brand-name">GLYPHBUBBLE</span>
+          <span class="brand-sub">NP(3) &middot; NP(4a) PRO &rarr; OPPO BUBBLE</span>
+        </div>
+      </a>
+
+      <div class="topbar-right">
+        <button
+          id="btnThemeToggle"
+          class="theme-toggle"
+          type="button"
+          aria-label="Switch UI theme"
+          aria-pressed="false"
+          title="Switch to Liquid Glass theme"
+        >
+          <span class="theme-prism-sheen" aria-hidden="true"></span>
+          <span class="theme-eclipse" aria-hidden="true"></span>
+          <span class="theme-toggle-inner">
+            <span class="theme-dot" aria-hidden="true"></span>
+            <span class="theme-label" id="themeToggleLabel">Glass</span>
+          </span>
+        </button>
+
+        <nav class="topbar-nav" aria-label="Main navigation">
+          <a href="index.html" class="nav-pill">JSON to Glyph</a>
+          <a href="media.html" class="nav-pill active" aria-current="page">Media to Bubble</a>
+          <a href="draw.html" class="nav-pill">Draw Glyph</a>
+        </nav>
+
+        <a href="help.html" class="nav-help-btn">Need help?</a>
+      </div>
+    </header>
+
+    <main class="workspace workspace-media">
+      <!-- Left Column: OPPO Bubble Preview, Filmstrip & MP4 Export Settings -->
+      <div class="stage-column">
+        <section class="stage-card">
+          <div class="stage-header">
+            <div class="status-pill" id="statusPill" data-state="idle">
+              <span class="status-dot"></span>
+              <span id="statusText">Upload a GIF or images to build a Glyph MP4</span>
+            </div>
+
+            <div class="stage-header-right">
+              <div class="view-toggle" role="tablist" aria-label="Preview mode">
+                <button class="seg-btn active" id="modeMp4" type="button" data-mode="mp4">MP4 Video</button>
+                <button class="seg-btn" id="modeFrame" type="button" data-mode="frame">Frame Inspect</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bubble-stage">
+            <button id="bubbleNotice" class="bubble-notice" type="button">
+              <span class="notice-dot" aria-hidden="true"></span>
+              <span>Click the OPPO Bubble below to add a <code>.gif</code> or photos</span>
+            </button>
+
+            <div class="crop-hint-bar" id="cropHintBar" hidden>
+              <span class="crop-hint-text" id="cropHintText">Drag Bubble to pan &middot; Scroll/pinch to zoom (Frame #1)</span>
+              <button id="btnCenterCrop" class="text-link" type="button">Center Crop</button>
+            </div>
+
+            <div class="bubble-wrap" id="bubbleWrap">
+              <span class="bubble-ripple ripple-outer-1" aria-hidden="true"></span>
+              <span class="bubble-ripple ripple-outer-2" aria-hidden="true"></span>
+
+              <div class="bubble-hardware is-idle" id="bubbleHardware" title="Click to upload GIF or images">
+                <span class="bubble-side-btn" aria-hidden="true"></span>
+                <div class="bubble-bezel">
+                  <div class="bubble-screen" id="bubbleScreen">
+                    <video
+                      id="mp4Preview"
+                      class="bubble-media"
+                      autoplay
+                      loop
+                      muted
+                      playsinline
+                      webkit-playsinline
+                      hidden
+                    ></video>
+
+                    <canvas id="glyphCanvas" class="bubble-media" width="466" height="466"></canvas>
+
+                    <div class="crop-guide" id="cropGuide" aria-hidden="true">
+                      <span class="crop-line-h"></span>
+                      <span class="crop-line-v"></span>
+                      <span class="crop-ring"></span>
+                    </div>
+
+                    <div class="encode-overlay" id="encodeOverlay" hidden>
+                      <div class="encode-ring"></div>
+                      <span id="encodeOverlayText">Building MP4…</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="stage-meta-row">
+              <span class="spec-chip" id="specResolution">466 &times; 466 OLED</span>
+              <span class="spec-chip" id="specMatrix">25&times;25 &middot; 489 LEDs</span>
+              <span class="spec-chip" id="specDuration">&mdash;</span>
+              <span class="spec-chip" id="specFileSize">&mdash;</span>
+            </div>
+          </div>
+
+          <!-- Playback Transport & Quick Add Media -->
+          <div class="stage-footer">
+            <div class="playback-bar">
+              <button id="btnPlayPause" class="icon-btn" type="button" disabled title="Play / Pause">
+                <svg id="iconPause" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+                  <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+                  <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+                </svg>
+                <svg id="iconPlay" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" hidden>
+                  <polygon points="6,4 20,12 6,20"></polygon>
+                </svg>
+              </button>
+              <div class="progress-track">
+                <div class="progress-fill" id="encodeProgressFill"></div>
+              </div>
+              <span class="frame-counter" id="frameCounter">0 / 0</span>
+              <button id="btnStageUpload" class="btn btn-secondary btn-sm stage-upload-btn" type="button">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Add Media</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Frame-by-frame Filmstrip -->
+          <div class="filmstrip-section" id="filmstripSection" hidden>
+            <div class="filmstrip-header">
+              <span class="section-label">FRAMES (CLICK TO EDIT)</span>
+              <div class="filmstrip-header-actions">
+                <span class="filmstrip-hint" id="filmstripMeta"></span>
+                <button id="btnAddFrames" class="text-link" type="button">+ Add Images</button>
+                <button id="btnClearFrames" class="text-link" type="button">Clear</button>
+              </div>
+            </div>
+            <div class="filmstrip" id="filmstrip" role="list"></div>
+          </div>
+        </section>
+
+        <!-- Unified MP4 Export & Download Module -->
+        <section class="panel-card export-card">
+          <div class="panel-heading">
+            <span class="section-label">MP4 EXPORT &amp; DOWNLOAD</span>
+            <span class="mono-tag">H.264 &middot; CFR</span>
+          </div>
+
+          <div class="export-grid">
+            <div class="control-group export-full">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label>Output Resolution</label>
+                  <button type="button" class="tip-btn" aria-label="About Output Resolution" data-tip="MP4 video pixel size. 466px matches the OPPO Bubble OLED 1:1; 720px and 1080px export higher-res square videos.">?</button>
+                </span>
+              </div>
+              <div class="segmented" id="segSize">
+                <button type="button" class="seg-btn active" data-value="466">466px</button>
+                <button type="button" class="seg-btn" data-value="720">720px</button>
+                <button type="button" class="seg-btn" data-value="1080">1080px</button>
+              </div>
+            </div>
+
+            <div class="control-group export-full">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label>Frame Rate (FPS)</label>
+                  <button type="button" class="tip-btn" aria-label="About Frame Rate" data-tip="Auto picks the lowest exact FPS for your frame durations (e.g. 1 fps for 1s–10s stills, 2 fps for 0.5s steps) to keep MP4 files tiny. Choose a manual FPS (1 to 60) if needed.">?</button>
+                </span>
+                <span class="control-value" id="valFps">Auto</span>
+              </div>
+              <div class="segmented segmented-fps" id="segFps">
+                <button type="button" class="seg-btn active" data-value="auto">Auto</button>
+                <button type="button" class="seg-btn" data-value="1">1</button>
+                <button type="button" class="seg-btn" data-value="5">5</button>
+                <button type="button" class="seg-btn" data-value="15">15</button>
+                <button type="button" class="seg-btn" data-value="24">24</button>
+                <button type="button" class="seg-btn" data-value="30">30</button>
+                <button type="button" class="seg-btn" data-value="60">60</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label>Loop Count</label>
+                  <button type="button" class="tip-btn" aria-label="About Loop Count" data-tip="Repeats multi-frame sequences inside the exported MP4. Higher makes a longer video clip for smoother looping on the Bubble.">?</button>
+                </span>
+              </div>
+              <div class="segmented" id="segLoops">
+                <button type="button" class="seg-btn" data-value="1">1&times;</button>
+                <button type="button" class="seg-btn active" data-value="3">3&times;</button>
+                <button type="button" class="seg-btn" data-value="5">5&times;</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label>Speed</label>
+                  <button type="button" class="tip-btn" aria-label="About Speed" data-tip="Scales playback speed across all frames: lower (0.5×) slows it down; higher (1.5×) speeds it up.">?</button>
+                </span>
+              </div>
+              <div class="segmented" id="segSpeed">
+                <button type="button" class="seg-btn" data-value="0.5">0.5&times;</button>
+                <button type="button" class="seg-btn active" data-value="1">1&times;</button>
+                <button type="button" class="seg-btn" data-value="1.5">1.5&times;</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="export-actions">
+            <button id="btnDownloadMp4" class="btn btn-primary" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              <span id="downloadMp4Label">Download MP4</span>
+            </button>
+            <button id="btnDownloadPng" class="btn btn-secondary" type="button" disabled title="Export current frame as PNG">
+              PNG Frame
+            </button>
+            <button id="btnExportJson" class="btn btn-secondary" type="button" hidden title="Download Glyph Matrix JSON">
+              Export JSON
+            </button>
+          </div>
+        </section>
+      </div>
+
+      <!-- Right Column: Media Dropzone, Per-Frame Properties & Matrix OLED Look -->
+      <aside class="controls-panel">
+        <section class="panel-card">
+          <div class="panel-heading">
+            <span class="section-label">01 / ADD GIF OR PHOTOS</span>
+          </div>
+
+          <div class="dropzone dropzone-compact" id="dropzone" tabindex="0" role="button" aria-label="Upload GIF or images">
+            <input id="fileInput" type="file" multiple hidden />
+            <input id="addFilesInput" type="file" multiple hidden />
+            <div class="dropzone-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </div>
+            <div class="dropzone-copy">
+              <p class="dropzone-title">Drop a <code>.gif</code> or photos to add</p>
+              <p class="dropzone-sub">Appends to timeline &middot; edit each frame individually</p>
+            </div>
+          </div>
+
+          <div class="error-banner" id="errorBanner" hidden></div>
+        </section>
+
+        <!-- Per-Frame Properties -->
+        <section class="panel-card">
+          <div class="panel-heading">
+            <div class="heading-with-badge">
+              <span class="section-label">02 / FRAME</span>
+              <span class="frame-edit-badge" id="frameEditBadge">Default</span>
+            </div>
+            <div class="heading-actions">
+              <button id="btnApplyAll" class="text-link" type="button" hidden title="Copy this frame's crop, color &amp; tuning to all frames">Apply All</button>
+              <button id="btnResetFrame" class="text-link" type="button">Reset</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-toggle-row">
+              <span class="label-with-tip">
+                <label for="toggleColor">Allow Colors on This Frame</label>
+                <button type="button" class="tip-btn" aria-label="About Allow Colors" data-tip="Off renders classic monochrome white Nothing LEDs. Turn on to display the full RGB colors from this photo or GIF frame.">?</button>
+              </span>
+              <label class="switch" aria-label="Allow colors on this frame">
+                <input id="toggleColor" type="checkbox" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>Image Framing</label>
+                <button type="button" class="tip-btn" aria-label="About Image Framing" data-tip="Fill Circle zooms to fill the entire circular Bubble edge-to-edge; Fit Inside keeps the whole image visible inside the circle.">?</button>
+              </span>
+            </div>
+            <div class="segmented" id="segFit">
+              <button type="button" class="seg-btn active" data-value="cover">Fill Circle</button>
+              <button type="button" class="seg-btn" data-value="contain">Fit Inside</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label for="sliderZoom">Crop Zoom</label>
+                <button type="button" class="tip-btn" aria-label="About Crop Zoom" data-tip="Higher zooms closer into this frame (drag directly on the Bubble to pan the crop); lower (100%) shows the full unzoomed image.">?</button>
+              </span>
+              <span class="control-value" id="valZoom">100%</span>
+            </div>
+            <input id="sliderZoom" type="range" min="100" max="320" step="5" value="100" />
+          </div>
+
+          <div class="control-row-split">
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label for="sliderContrast">Contrast</label>
+                  <button type="button" class="tip-btn" aria-label="About Contrast" data-tip="Left untouched at 100% by default. Higher makes bright LEDs pop brighter and dark areas deeper; lower softens transitions and keeps more gray tones.">?</button>
+                </span>
+                <span class="control-value" id="valContrast">100%</span>
+              </div>
+              <input id="sliderContrast" type="range" min="50" max="200" step="5" value="100" />
+            </div>
+
+            <div class="control-group">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label for="sliderCutoff">Black Cutoff</label>
+                  <button type="button" class="tip-btn" aria-label="About Black Cutoff" data-tip="Left untouched at 0% by default. Higher turns dark/noisy backgrounds completely off (unlit black) so subjects stand out cleanly.">?</button>
+                </span>
+                <span class="control-value" id="valCutoff">0%</span>
+              </div>
+              <input id="sliderCutoff" type="range" min="0" max="45" step="1" value="0" />
+            </div>
+          </div>
+
+          <!-- 0.5s Snapping Frame Duration Slider (up to 10s) with precision tick lines -->
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label for="sliderFrameDelay">Frame Duration (0.5s steps)</label>
+                <button type="button" class="tip-btn" aria-label="About Frame Duration" data-tip="How long this frame stays on screen (locks to 0.5s ticks up to 10s). Higher holds the photo longer; lower makes frame transitions faster.">?</button>
+              </span>
+              <span class="control-value" id="valFrameDelay">0.5s</span>
+            </div>
+            <div class="tick-slider-wrap">
+              <input id="sliderFrameDelay" type="range" min="0.5" max="10" step="0.5" value="0.5" />
+              <div class="slider-ticks" id="durationTicks" aria-hidden="true"></div>
+              <div class="slider-tick-labels" aria-hidden="true">
+                <span>0.5s</span>
+                <span>2.5s</span>
+                <span>5s</span>
+                <span>7.5s</span>
+                <span>10s</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- OLED Matrix Scaler & Styling Controls -->
+        <section class="panel-card">
+          <div class="panel-heading">
+            <span class="section-label">03 / MATRIX &amp; OLED LOOK</span>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label for="sliderMatrixScale">Matrix Scale (137 &rarr; 466px)</label>
+                <button type="button" class="tip-btn" aria-label="About Matrix Scale" data-tip="Snaps through 17 matrix steps: lower (137 LEDs) gives chunky Phone 4a Pro dots; middle (489 LEDs) matches Phone 3; higher scales up to crisp 466px native OLED detail.">?</button>
+              </span>
+              <span class="control-value" id="valMatrixScale">25&times;25 &middot; 489 LEDs</span>
+            </div>
+            <div class="tick-slider-wrap">
+              <input id="sliderMatrixScale" type="range" min="0" max="16" step="1" value="5" />
+              <div class="slider-ticks" id="matrixScaleTicks" aria-hidden="true"></div>
+            </div>
+            <div class="segmented" id="segScalePresets">
+              <button type="button" class="seg-btn" data-value="0">4a Pro (137)</button>
+              <button type="button" class="seg-btn active" data-value="5">NP(3) (489)</button>
+              <button type="button" class="seg-btn" data-value="16">466px Native</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-toggle-row">
+              <span class="label-with-tip">
+                <label for="toggleUnlit">Background Matrix (Unlit LEDs)</label>
+                <button type="button" class="tip-btn" aria-label="About Background Matrix" data-tip="Shows off-state LEDs faintly on the pure black OLED to simulate a physical LED matrix. Off by default for pure black around lit pixels.">?</button>
+              </span>
+              <label class="switch" aria-label="Toggle background LED matrix">
+                <input id="toggleUnlit" type="checkbox" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div class="sub-slider disabled" id="unlitSliderWrap">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label for="sliderUnlit" class="sub-label">Matrix Brightness</label>
+                  <button type="button" class="tip-btn" aria-label="About Matrix Brightness" data-tip="Higher makes the unlit background LEDs brighter and more visible; lower keeps them darker and more subtle.">?</button>
+                </span>
+                <span class="control-value" id="valUnlit">Off</span>
+              </div>
+              <input id="sliderUnlit" type="range" min="1" max="40" step="1" value="11" disabled />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-toggle-row">
+              <span class="label-with-tip">
+                <label for="toggleGlow">LED Glow</label>
+                <button type="button" class="tip-btn" aria-label="About LED Glow" data-tip="Adds a soft light-diffuser bloom around lit LEDs (matching each pixel's color when Colors are on). Leave off for razor-sharp squares.">?</button>
+              </span>
+              <label class="switch" aria-label="Toggle LED glow">
+                <input id="toggleGlow" type="checkbox" />
+                <span class="switch-track"></span>
+              </label>
+            </div>
+            <div class="sub-slider disabled" id="glowSliderWrap">
+              <div class="control-label-row">
+                <span class="label-with-tip">
+                  <label for="sliderGlow" class="sub-label">Glow Intensity</label>
+                  <button type="button" class="tip-btn" aria-label="About Glow Intensity" data-tip="Higher creates a wider, softer bloom around active LEDs; lower keeps the halo tight and subtle.">?</button>
+                </span>
+                <span class="control-value" id="valGlow">Off</span>
+              </div>
+              <input id="sliderGlow" type="range" min="5" max="100" step="1" value="42" disabled />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="control-label-row">
+              <span class="label-with-tip">
+                <label>LED Pixel Shape</label>
+                <button type="button" class="tip-btn" aria-label="About LED Pixel Shape" data-tip="Changes each LED's physical shape: Sharp for crisp squares, Rounded for softened Nothing-style squares, or Circle for round dots.">?</button>
+              </span>
+            </div>
+            <div class="segmented" id="segShape">
+              <button type="button" class="seg-btn active" data-value="square">Sharp</button>
+              <button type="button" class="seg-btn" data-value="rounded">Rounded</button>
+              <button type="button" class="seg-btn" data-value="circle">Circle</button>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <script defer src="js/glyph-matrix.js"></script>
+  <script defer src="js/mp4-muxer.js"></script>
+  <script defer src="js/video-encoder.js"></script>
+  <script defer src="js/media-decoder.js"></script>
+  <script defer src="js/liquid-glass.js"></script>
+  <script defer src="js/media-app.js"></script>
+</body>
+</html>

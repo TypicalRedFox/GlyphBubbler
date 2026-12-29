@@ -12,14 +12,32 @@
   const NS = (root.GlyphBubble = root.GlyphBubble || {});
   const MEDIA_TIMESCALE = 90000;
 
+  const AUTO_FPS_CANDIDATES = [1, 2, 4, 5, 8, 10, 12, 15, 20, 24, 25, 30, 50, 60];
+
+  /**
+   * Pick the absolute lowest standard integer FPS that represents every frame's duration
+   * cleanly without timing drift (e.g. 1 fps for 1s-10s stills, 2 fps for 0.5s steps,
+   * 5 fps for 200ms photos, 10 fps for 100ms GIFs, 25 fps for 80ms glyphs, 50 fps for 20ms).
+   */
   function pickOptimalFps(frames, speedMultiplier) {
     const scaledDurations = frames.map(function (f) {
       return Math.max(12, Math.round(f.durationMs / speedMultiplier));
     });
     const minDur = Math.min.apply(null, scaledDurations);
 
-    if (minDur >= 40 && scaledDurations.every(function (d) { return d % 40 === 0; })) return 25;
-    if (scaledDurations.every(function (d) { return d % 20 === 0; })) return 50;
+    for (let i = 0; i < AUTO_FPS_CANDIDATES.length; i++) {
+      const fps = AUTO_FPS_CANDIDATES[i];
+      const stepMs = 1000 / fps;
+      // Don't pick an FPS slower than the shortest frame
+      if (stepMs > minDur + 1.5) continue;
+
+      const fitsAll = scaledDurations.every(function (d) {
+        const count = Math.round(d / stepMs);
+        return count >= 1 && Math.abs(d - count * stepMs) <= 1.5;
+      });
+      if (fitsAll) return fps;
+    }
+
     if (minDur < 30) return 60;
     return 30;
   }
@@ -32,7 +50,7 @@
     for (let i = 0; i < frames.length; i++) {
       const durMs = Math.max(12, frames[i].durationMs / speedMultiplier);
       singleLoopEntries.push({
-        pixels: frames[i].pixels,
+        item: frames[i],
         startMs: cursorMs,
         endMs: cursorMs + durMs
       });
@@ -53,7 +71,7 @@
           break;
         }
       }
-      timeline.push(chosen.pixels);
+      timeline.push(chosen.item);
     }
 
     return {
@@ -112,41 +130,33 @@
     return supported;
   }
 
-  async function encodeGlyphToMp4(animation, options) {
+  async function encodeFramesToMp4(frames, options) {
     const opts = options || {};
     const renderOptions = opts.renderOptions || {};
+    const renderFrameFn =
+      opts.renderFrameFn ||
+      function (ctx, frameItem, rOpts) {
+        NS.renderGlyphFrame(ctx, frameItem, rOpts);
+      };
     const loops = opts.loops || 1;
     const speed = opts.speed || 1;
+    const requestedFps = opts.fps && opts.fps !== 'auto' ? Number(opts.fps) : 0;
     const onProgress = opts.onProgress || function () {};
     const signal = opts.signal || null;
 
     const rawSize = Math.round(renderOptions.size || 466);
     const size = rawSize % 2 === 0 ? rawSize : rawSize + 1;
-    const targetProfileId = renderOptions.profileId || animation.profileId || 'np3';
-    const baseRenderOpts = Object.assign({}, renderOptions, {
-      size: size,
-      profileId: targetProfileId
-    });
+    const baseRenderOpts = Object.assign({}, renderOptions, { size: size });
 
-    const sourceProfileId = animation.profileId || 'np3';
-    const adaptedFrames =
-      sourceProfileId === targetProfileId
-        ? animation.frames
-        : animation.frames.map(function (f) {
-            return {
-              index: f.index,
-              durationMs: f.durationMs,
-              pixels: NS.resamplePixels(f.pixels, sourceProfileId, targetProfileId)
-            };
-          });
+    const fps =
+      requestedFps > 0
+        ? Math.max(1, Math.min(60, Math.round(requestedFps)))
+        : pickOptimalFps(frames, speed);
+    const built = buildTimeline(frames, loops, speed, fps);
 
-    const fps = pickOptimalFps(adaptedFrames, speed);
-    const built = buildTimeline(adaptedFrames, loops, speed, fps);
-
-    // Build list of candidate sizes: requested size first, then 16-aligned fallback if needed on mobile
     const candidateSizes = [size];
     if (size % 16 !== 0) {
-      candidateSizes.push(Math.ceil(size / 16) * 16); // e.g. 466 -> 480
+      candidateSizes.push(Math.ceil(size / 16) * 16);
     }
 
     if (typeof VideoEncoder !== 'undefined' && typeof VideoFrame !== 'undefined') {
@@ -167,6 +177,7 @@
               totalDurationMs: built.totalDurationMs,
               config: configs[i],
               renderOptions: tryRenderOpts,
+              renderFrameFn: renderFrameFn,
               onProgress: onProgress,
               signal: signal
             });
@@ -184,9 +195,39 @@
       fps: fps,
       totalDurationMs: built.totalDurationMs,
       renderOptions: baseRenderOpts,
+      renderFrameFn: renderFrameFn,
       onProgress: onProgress,
       signal: signal
     });
+  }
+
+  async function encodeGlyphToMp4(animation, options) {
+    const opts = options || {};
+    const renderOptions = opts.renderOptions || {};
+    const targetProfileId = renderOptions.profileId || animation.profileId || 'np3';
+    const sourceProfileId = animation.profileId || 'np3';
+
+    const adaptedFrames =
+      sourceProfileId === targetProfileId
+        ? animation.frames
+        : animation.frames.map(function (f) {
+            return {
+              index: f.index,
+              durationMs: f.durationMs,
+              pixels: NS.resamplePixels(f.pixels, sourceProfileId, targetProfileId),
+              colors: f.colors || null
+            };
+          });
+
+    return await encodeFramesToMp4(
+      adaptedFrames,
+      Object.assign({}, opts, {
+        renderOptions: Object.assign({}, renderOptions, { profileId: targetProfileId }),
+        renderFrameFn: function (ctx, frameItem, rOpts) {
+          NS.renderGlyphFrame(ctx, frameItem, rOpts);
+        }
+      })
+    );
   }
 
   async function encodeWithWebCodecs(params) {
@@ -234,7 +275,8 @@
 
     encoder.configure(config);
 
-    const keyframeInterval = Math.max(1, Math.min(fps, 30));
+    // Keep keyframes spaced cleanly (every ~2s, at least 10 frames) so low-fps stills stay tiny
+    const keyframeInterval = Math.max(10, Math.min(fps * 2, 60));
 
     try {
       for (let i = 0; i < timeline.length; i++) {
@@ -249,7 +291,7 @@
           if (encoderError) throw encoderError;
         }
 
-        NS.renderGlyphFrame(ctx, timeline[i], renderOptions);
+        params.renderFrameFn(ctx, timeline[i], renderOptions);
 
         const frame = new VideoFrame(canvas, {
           timestamp: i * frameDurationUs,
@@ -339,7 +381,7 @@
     canvas.height = size;
     const ctx = canvas.getContext('2d', { alpha: false });
 
-    NS.renderGlyphFrame(ctx, timeline[0], renderOptions);
+    params.renderFrameFn(ctx, timeline[0], renderOptions);
     const stream = canvas.captureStream(fps);
     const recorder = new MediaRecorder(stream, {
       mimeType: mimeType,
@@ -364,7 +406,7 @@
         recorder.stop();
         throw new DOMException('Encoding aborted', 'AbortError');
       }
-      NS.renderGlyphFrame(ctx, timeline[i], renderOptions);
+      params.renderFrameFn(ctx, timeline[i], renderOptions);
       onProgress({
         progress: ((i + 1) / timeline.length) * 0.95,
         stage: 'Recording frame ' + (i + 1) + ' / ' + timeline.length
@@ -391,5 +433,6 @@
     };
   }
 
+  NS.encodeFramesToMp4 = encodeFramesToMp4;
   NS.encodeGlyphToMp4 = encodeGlyphToMp4;
 })(window);
